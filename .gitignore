@@ -1,0 +1,53 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Environment & secrets — NEVER commit these
+config/.env
+*.env
+.env.*
+!config/.env.example
+
+# Database dumps
+*.sql.gz
+*.dump
+
+# Logs
+*.log
+logs/
+
+# Uploads / sounds (large binary assets)
+sounds/*/digits/*.wav
+sounds/*/letters/*.wav
+uploads/*.wav
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Pytest / Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Alembic auto-generated (keep versions/)
+alembic/versions/*.py

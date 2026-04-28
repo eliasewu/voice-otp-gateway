@@ -1,0 +1,84 @@
+#!/usr/bin/env python3
+"""
+Asterisk AGI Script: build_sequence.agi
+/var/lib/asterisk/agi-bin/build_sequence.agi
+
+Called from extensions.conf:
+  AGI(build_sequence.agi,${OTP_CODE},${SOUND_DIR},${GREETING})
+
+Sets PLAYBACK_LIST variable with '&'-separated Asterisk sound paths.
+"""
+import sys
+import os
+
+# Add gateway source to path
+sys.path.insert(0, "/opt/otp-gateway")
+
+
+def agi_read() -> str:
+    line = sys.stdin.readline()
+    return line.strip()
+
+
+def agi_write(msg: str) -> None:
+    sys.stdout.write(msg + "\n")
+    sys.stdout.flush()
+
+
+def agi_set_variable(var: str, value: str) -> None:
+    agi_write(f'SET VARIABLE {var} "{value}"')
+    agi_read()  # consume "200 result=1" response
+
+
+def agi_verbose(msg: str, level: int = 1) -> None:
+    agi_write(f"VERBOSE \"{msg}\" {level}")
+    agi_read()
+
+
+def main():
+    # Read and parse AGI environment headers
+    headers = {}
+    while True:
+        line = agi_read()
+        if not line:
+            break
+        if ": " in line:
+            key, _, val = line.partition(": ")
+            headers[key.strip()] = val.strip()
+
+    # Extract positional arguments
+    otp_code    = headers.get("agi_arg_1", "")
+    sound_dir   = headers.get("agi_arg_2", "")
+    greeting    = headers.get("agi_arg_3", "")
+
+    agi_verbose(f"build_sequence.agi: otp={otp_code} dir={sound_dir} greeting={greeting}")
+
+    if not otp_code or not sound_dir:
+        agi_verbose("build_sequence.agi: ERROR — missing OTP_CODE or SOUND_DIR")
+        agi_set_variable("PLAYBACK_LIST", "")
+        sys.exit(1)
+
+    try:
+        from services.audio_builder import (
+            build_playback_sequence,
+            sequence_to_asterisk_string,
+        )
+        sequence = build_playback_sequence(otp_code, sound_dir, greeting)
+        playback = sequence_to_asterisk_string(sequence)
+        agi_verbose(f"build_sequence.agi: sequence={playback}")
+        agi_set_variable("PLAYBACK_LIST", playback)
+
+    except Exception as e:
+        agi_verbose(f"build_sequence.agi: EXCEPTION — {e}")
+        # Fallback: try English digits only
+        fallback = "&".join(
+            f"/var/lib/asterisk/sounds/en/digits/{c}"
+            for c in otp_code if c.isdigit()
+        )
+        agi_set_variable("PLAYBACK_LIST", fallback)
+
+    sys.exit(0)
+
+
+if __name__ == "__main__":
+    main()
